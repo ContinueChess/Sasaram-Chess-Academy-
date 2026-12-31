@@ -309,7 +309,8 @@
           "Invalid payment order. Contact the organiser."
         );
       }
-
+      .catch(err => console.error(err)) 
+  
       const options = {
         key: cfg.RAZORPAY_KEY_ID,
         amount: orderData.amount,
