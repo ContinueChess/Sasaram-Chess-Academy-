@@ -2,130 +2,175 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport"
-content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 
 <title>1st SCA Open Chess Tournament 2027</title>
 
 <style>
-*{box-sizing:border-box}
-body{
-  margin:0;
-  font-family:system-ui,Arial,sans-serif;
-  background:#eef2f8;
-  color:#142641;
+* {
+  box-sizing: border-box;
 }
-header{
-  background:#081e40;
-  color:white;
-  text-align:center;
-  padding:18px;
-  font-weight:bold;
+
+body {
+  margin: 0;
+  font-family: system-ui, Arial, sans-serif;
+  background: #eef2f8;
+  color: #142641;
 }
-nav{
-  display:flex;
-  position:sticky;
-  top:0;
-  background:white;
-  z-index:10;
-  box-shadow:0 3px 12px #0002;
+
+header {
+  background: #081e40;
+  color: white;
+  text-align: center;
+  padding: 20px 10px;
+  font-weight: bold;
+  font-size: 21px;
 }
-button{
-  cursor:pointer;
-  font:inherit;
-  font-weight:600;
-  border:none;
-  border-radius:10px;
-  padding:14px;
+
+nav {
+  display: flex;
+  position: sticky;
+  top: 0;
+  background: white;
+  z-index: 10;
+  box-shadow: 0 3px 12px #0002;
 }
-nav button{
-  flex:1;
-  background:white;
-  color:#123e78;
-  border-radius:0;
+
+button {
+  cursor: pointer;
+  font: inherit;
+  font-weight: 600;
+  border: none;
+  border-radius: 10px;
+  padding: 14px;
 }
-nav button.active{
-  background:#e6efff;
-  border-bottom:3px solid #e5b53b;
+
+nav button {
+  flex: 1;
+  background: white;
+  color: #123e78;
+  border-radius: 0;
 }
-main{
-  max-width:900px;
-  margin:auto;
-  padding:15px;
+
+nav button.active {
+  background: #e6efff;
+  border-bottom: 3px solid #e5b53b;
 }
-.hero{
-  width:100%;
-  max-width:650px;
-  display:block;
-  margin:auto;
-  border-radius:15px;
+
+main {
+  max-width: 900px;
+  margin: auto;
+  padding: 15px;
 }
-.panel{
-  background:white;
-  border-radius:16px;
-  padding:20px;
-  margin:16px 0;
-  box-shadow:0 4px 15px #0001;
+
+.hero {
+  width: 100%;
+  max-width: 650px;
+  display: block;
+  margin: auto;
+  border-radius: 15px;
 }
-h2{
-  color:#123e78;
-  margin-top:0;
+
+.panel {
+  background: white;
+  border-radius: 16px;
+  padding: 20px;
+  margin: 16px 0;
+  box-shadow: 0 4px 15px #0001;
 }
-.stats{
-  display:grid;
-  grid-template-columns:1fr 1fr;
-  gap:10px;
+
+h2 {
+  color: #123e78;
+  margin-top: 0;
 }
-.stat{
-  background:#edf3fb;
-  padding:15px;
-  border-radius:12px;
+
+.stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
 }
-.stat small{display:block;color:#53657e}
-.stat b{font-size:21px;color:#123e78}
-.line{
-  padding:12px 0;
-  border-bottom:1px solid #ddd;
-  display:flex;
-  justify-content:space-between;
-  gap:10px;
+
+.stat {
+  background: #edf3fb;
+  padding: 15px;
+  border-radius: 12px;
 }
-.gold{
-  background:#efbd45;
-  color:#302000;
+
+.stat small {
+  display: block;
+  color: #53657e;
 }
-.wide{width:100%;margin-top:15px}
-label{
-  display:block;
-  margin:12px 0 5px;
-  font-weight:600;
+
+.stat b {
+  font-size: 21px;
+  color: #123e78;
 }
-input{
-  width:100%;
-  padding:12px;
-  border:1px solid #aabbd0;
-  border-radius:9px;
-  font:inherit;
+
+.line {
+  padding: 12px 0;
+  border-bottom: 1px solid #ddd;
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
 }
-.hidden{display:none!important}
-.notice{
-  background:#fff3d1;
-  color:#604400;
-  padding:14px;
-  border-radius:10px;
-  margin-top:12px;
+
+.gold {
+  background: #efbd45;
+  color: #302000;
 }
-footer{
-  text-align:center;
-  padding:20px;
+
+.wide {
+  width: 100%;
+  margin-top: 15px;
 }
-a{color:#123e78}
-@media(min-width:650px){
-  .stats{grid-template-columns:repeat(4,1fr)}
-  .fields{
-    display:grid;
-    grid-template-columns:1fr 1fr;
-    gap:12px;
+
+label {
+  display: block;
+  margin: 12px 0 5px;
+  font-weight: 600;
+}
+
+input {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #aabbd0;
+  border-radius: 9px;
+  font: inherit;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.notice {
+  background: #fff3d1;
+  color: #604400;
+  padding: 14px;
+  border-radius: 10px;
+  margin-top: 12px;
+}
+
+footer {
+  text-align: center;
+  padding: 20px;
+  background: #081e40;
+  color: white;
+  line-height: 1.8;
+}
+
+footer a {
+  color: #efbd45;
+}
+
+@media(min-width:650px) {
+  .stats {
+    grid-template-columns: repeat(4,1fr);
+  }
+
+  .fields {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
   }
 }
 </style>
@@ -138,15 +183,19 @@ a{color:#123e78}
 </header>
 
 <nav>
-<button class="active" data-tab="home">Home</button>  a href="https://rzp.io/rzp/zlO1lNe target="_blank">register<
-<button data-tab="players">Players</button>
+  <button class="active" data-tab="home">Home</button>
+  <button data-tab="register">Registration</button>
+  <button data-tab="players">Player List</button>
 </nav>
 
 <main>
 
+<!-- HOME PAGE -->
+
 <section id="home">
 
-<img class="hero" src="banner.png"
+<img class="hero"
+src="banner.png"
 alt="Official SCA Tournament Banner">
 
 <div class="panel">
@@ -229,13 +278,16 @@ Registration closes on 9 January 2027,
 11:00 PM, or when all 50 seats are filled.
 </p>
 
-<button class="gold wide" data-tab="register">
-<button class="gold wide" data-tab="register">
-  Register Now
+<button class="gold wide"
+onclick="tab('register')">
+Register Now
 </button>
+
 </div>
 
 </section>
+
+<!-- REGISTRATION PAGE -->
 
 <section id="register" class="hidden">
 
@@ -243,7 +295,7 @@ Registration closes on 9 January 2027,
 
 <h2>Player Registration</h2>
 
-<p>Entry Fee: ₹500</p>
+<p><strong>Entry Fee: ₹500</strong></p>
 
 <form id="entry">
 
@@ -262,7 +314,7 @@ Registration closes on 9 January 2027,
 <div>
 <label for="mobile">Mobile Number</label>
 <input id="mobile" type="tel"
-pattern="[0-9]{10}" required>
+pattern="[0-9]{10}" maxlength="10" required>
 </div>
 
 <div>
@@ -304,6 +356,8 @@ Pay ₹500 & Register
 
 </section>
 
+<!-- PLAYER LIST PAGE -->
+
 <section id="players" class="hidden">
 
 <div class="panel">
@@ -311,8 +365,13 @@ Pay ₹500 & Register
 <h2>Confirmed Players</h2>
 
 <p>
-Confirmed player list will be
-updated by the organiser.
+Confirmed player list will be updated
+by the tournament organiser.
+</p>
+
+<p>
+Player details will appear here after
+registration data is connected.
 </p>
 
 </div>
@@ -324,59 +383,79 @@ updated by the organiser.
 <footer>
 
 Organising Secretary:<br>
-SNA Ayush Kumar Sharma<br>
+<strong>SNA Ayush Kumar Sharma</strong><br>
 
 <a href="tel:8409571524">
 8409571524
 </a>
 
+<br>
+Sasaram Chess Academy
+
 </footer>
 
 <script>
 
+// YOUR FIRST RAZORPAY PAYMENT LINK
+
 const PAYMENT_LINK =
-"https://rzp.io/rzp/Op2Oda6X";
+"https://rzp.io/rzp/zlO1lNe";
 
-function tab(id){
+// PAGE NAVIGATION
 
-["home","register","players"].forEach(x=>{
-document.getElementById(x)
-.classList.toggle("hidden",x!==id);
+function tab(id) {
+
+["home", "register", "players"].forEach(x => {
+  document.getElementById(x)
+    .classList.toggle("hidden", x !== id);
 });
 
-document.querySelectorAll("nav button")
-.forEach(b=>{
-b.classList.toggle(
-"active",b.dataset.tab===id
-);
+document.querySelectorAll("nav button").forEach(b => {
+  b.classList.toggle(
+    "active",
+    b.dataset.tab === id
+  );
 });
 
-window.scrollTo(0,0);
+window.scrollTo(0, 0);
 
 }
 
+// NAVIGATION BUTTONS
+
 document.querySelectorAll("[data-tab]")
-.forEach(b=>{
-b.onclick=()=>tab(b.dataset.tab);
+.forEach(b => {
+  b.addEventListener("click", () => {
+    tab(b.dataset.tab);
+  });
 });
+
+// DATE LIMIT
 
 document.getElementById("dob").max =
 new Date().toISOString().slice(0,10);
 
+// REGISTRATION FORM
+
 document.getElementById("entry")
-.addEventListener("submit",function(e){
+.addEventListener("submit", function(e) {
 
-e.preventDefault();
+  e.preventDefault();
 
-const msg=document.getElementById("msg");
+  if (!this.checkValidity()) {
+    this.reportValidity();
+    return;
+  }
 
-msg.classList.remove("hidden");
+  const msg = document.getElementById("msg");
 
-msg.textContent=
-"Redirecting to Razorpay payment page. "+
-"Contact the organiser for registration confirmation.";
+  msg.classList.remove("hidden");
 
-window.location.href=PAYMENT_LINK;
+  msg.textContent =
+  "Opening the official payment page. " +
+  "Complete your ₹500 payment and contact the organiser for confirmation.";
+
+  window.location.href = PAYMENT_LINK;
 
 });
 
