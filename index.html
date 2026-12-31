@@ -1,15 +1,387 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>1st SCA Open Chess Tournament 2027</title><style>
-*{box-sizing:border-box}body{margin:0;background:#eef2f8;color:#142641;font:16px system-ui,sans-serif}header{background:#081e40;color:white;text-align:center;padding:12px;font-weight:700;letter-spacing:.08em}nav{position:sticky;top:0;z-index:2;display:flex;background:#fff;box-shadow:0 2px 12px #122b4d20}button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:13px 20px;background:#123e78;color:white;font-weight:650}nav button{flex:1;border-radius:0;background:white;color:#33435a;padding:15px 5px}nav button.active{color:#103e79;border-bottom:3px solid #d7a52d;background:#edf4ff}main{max-width:900px;margin:auto;padding:16px}.hero{display:block;width:100%;max-width:620px;margin:auto;border-radius:16px;box-shadow:0 5px 22px #132f532b}.panel{background:white;border:1px solid #d9e2ed;border-radius:16px;padding:20px;margin:16px 0;box-shadow:0 3px 12px #132f5309}h1,h2{margin:0 0 12px}h2{font-size:22px;color:#123e78}.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}.stat{background:#edf3fb;border-radius:12px;padding:14px}.stat small{display:block;color:#53657e}.stat b{font-size:20px;color:#123e78}.line{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #e1e7ef;padding:11px 0}.gold{background:#efbd45;color:#2b2108}.wide{width:100%;margin-top:12px}label{display:block;font-weight:600;margin:12px 0 5px}input{width:100%;font:inherit;padding:12px;border:1px solid #aabbd0;border-radius:9px;background:white;color:#142641}p{line-height:1.5}.hidden{display:none!important}.muted{color:#53657e;font-size:14px}.notice{background:#fff3d1;padding:12px;border-radius:9px;color:#604400}footer{text-align:center;padding:20px;color:#53657e}a{color:#123e78}.award{padding:8px 0;border-bottom:1px solid #e1e7ef}@media(min-width:650px){.stats{grid-template-columns:repeat(4,1fr)}.fields{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}}
-</style></head><body><header>♟ SASARAM CHESS ACADEMY</header><nav><button class="active" data-tab="home">Home</button><button data-tab="register">Register</button><button data-tab="players">Players</button></nav><main>
-<section id="home"><img class="hero" src="banner.png" alt="SCA Open Chess Tournament 2027 official banner"><div class="panel"><h2>Tournament Details</h2><div class="stats"><div class="stat"><small>Date</small><b>10 Jan 2027</b></div><div class="stat"><small>Entry Fee</small><b>₹500</b></div><div class="stat"><small>Rounds</small><b>5</b></div><div class="stat"><small>Seats</small><b>50</b></div></div><p><strong>Venue:</strong> Khel Bhawan, New Stadium, Fazalganj, Sasaram, Rohtas</p><div class="line">Reporting <b>9:00 AM</b></div><div class="line">Round 1 <b>10:00 AM</b></div><div class="line">Prize distribution <b>~4:00 PM</b></div><div class="line">Conclusion <b>By 5:00 PM</b></div><p>Refreshments for all participants.</p></div><div class="panel"><h2>Awards & Categories</h2><div class="award">🏆 Open 1st–5th: Trophies</div><div class="award">U-11, U-13, U-15 Champions</div><div class="award">Best Female Player</div><div class="award">Youngest Boy & Youngest Girl</div><div class="award">Best School Trophy</div><div class="award">Medals for remaining players</div><div class="award">E-Certificate for all participants</div></div><div class="panel"><h2>Online Registration</h2><p>Closes 9 January 2027, 11:00 PM, or when all 50 seats are filled.</p><button class="wide gold" data-tab="register">Register Now →</button></div></section>
-<section id="register" class="hidden"><div class="panel"><h2>Player Registration</h2><p class="muted">Entry fee ₹500 · Confirmation after successful payment.</p><form id="entry"><div class="fields"><div><label for="name">Player Name</label><input id="name" name="name" required maxlength="120"></div><div><label for="dob">Date of Birth</label><input id="dob" name="dob" type="date" required></div><div><label for="mobile">Mobile Number</label><input id="mobile" name="mobile" type="tel" pattern="[0-9]{10}" required></div><div><label for="email">Gmail ID</label><input id="email" name="email" type="email" required pattern=".+@gmail\.com"></div><div><label for="city">City</label><input id="city" name="city" required maxlength="120"></div><div><label for="school">District / School</label><input id="school" name="school" required maxlength="120"></div></div><div class="fields"><div><label for="fide_id">FIDE ID (Optional)</label><input id="fide_id" name="fide_id" inputmode="numeric" pattern="[0-9]{1,12}" placeholder="FIDE ID"></div><div><label for="fide_rating">FIDE Rating (Optional)</label><input id="fide_rating" name="fide_rating" type="number" min="1" max="4000" step="1" placeholder="Leave blank if unrated"></div></div><button class="wide gold" id="pay" type="submit">Pay ₹500 & Register</button></form><p id="msg" role="status"></p></div></section>
-<section id="players" class="hidden"><div class="panel"><h2>Confirmed Players</h2><p id="count" class="muted"></p><input id="search" placeholder="Search player name"><div id="list"></div></div></section></main><footer>Organising Secretary: SNA Ayush Kumar Sharma<br><a href="tel:8409571524">8409571524</a></footer>
-<script src="config.js"></script><script src="https://checkout.razorpay.com/v1/checkout.js"></script><script>
-const $=id=>document.getElementById(id);let players=[];const api=(window.SCA_API||'').replace(/\/$/,'');
-function tab(id){['home','register','players'].forEach(x=>$(x).classList.toggle('hidden',x!==id));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));window.scrollTo(0,0);if(id==='players')load()}
-document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>tab(b.dataset.tab));$('dob').max=new Date().toISOString().slice(0,10);
-async function request(path,data){if(!api)throw Error('Payment server is not configured. Contact the organiser.');let r=await fetch(api+path,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{});let j=await r.json();if(!r.ok)throw Error(j.error||'Request failed');return j}
-async function load(){try{let d=await request('/players');players=d.players;$('count').textContent=players.length+' / 50 confirmed';render()}catch(e){$('count').textContent=e.message;$('list').replaceChildren()}}
-function render(){let list=$('list');list.replaceChildren();players.filter(p=>p.name.toLowerCase().includes($('search').value.toLowerCase())).forEach(p=>{let row=document.createElement('div');row.className='line';row.textContent=p.name+' — '+p.city+' / '+p.school+' | FIDE: '+(p.fide_id||'—')+' | Rating: '+(p.fide_rating||'Unrated');list.append(row)});if(!list.children.length)list.textContent='No matching players.'} $('search').oninput=render;
-$('entry').onsubmit=async e=>{e.preventDefault();let b=$('pay');b.disabled=true;$('msg').textContent='Starting secure payment…';try{if(!window.Razorpay)throw Error('Payment checkout unavailable.');let data=Object.fromEntries(new FormData(e.target));let o=await request('/order',data);let r=new Razorpay({key:o.key,order_id:o.order_id,amount:o.amount,currency:'INR',name:'Sasaram Chess Academy',description:'SCA Open Chess Tournament 2027',prefill:{name:data.name,email:data.email,contact:data.mobile},handler:async p=>{try{let v=await request('/verify',p);$('msg').textContent=v.message;if(v.confirmed){$('entry').reset();tab('players')}}catch(err){$('msg').textContent='Verification pending. Contact organiser if not listed.'}},modal:{ondismiss:()=>{$('msg').textContent='Payment cancelled; entry not confirmed.'}}});r.on('payment.failed',()=>{$('msg').textContent='Payment failed. Entry not confirmed.'});r.open()}catch(err){$('msg').textContent=err.message}finally{b.disabled=false}};
-</script></body></html>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport"
+content="width=device-width, initial-scale=1.0">
+
+<title>1st SCA Open Chess Tournament 2027</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;
+  font-family:system-ui,Arial,sans-serif;
+  background:#eef2f8;
+  color:#142641;
+}
+header{
+  background:#081e40;
+  color:white;
+  text-align:center;
+  padding:18px;
+  font-weight:bold;
+}
+nav{
+  display:flex;
+  position:sticky;
+  top:0;
+  background:white;
+  z-index:10;
+  box-shadow:0 3px 12px #0002;
+}
+button{
+  cursor:pointer;
+  font:inherit;
+  font-weight:600;
+  border:none;
+  border-radius:10px;
+  padding:14px;
+}
+nav button{
+  flex:1;
+  background:white;
+  color:#123e78;
+  border-radius:0;
+}
+nav button.active{
+  background:#e6efff;
+  border-bottom:3px solid #e5b53b;
+}
+main{
+  max-width:900px;
+  margin:auto;
+  padding:15px;
+}
+.hero{
+  width:100%;
+  max-width:650px;
+  display:block;
+  margin:auto;
+  border-radius:15px;
+}
+.panel{
+  background:white;
+  border-radius:16px;
+  padding:20px;
+  margin:16px 0;
+  box-shadow:0 4px 15px #0001;
+}
+h2{
+  color:#123e78;
+  margin-top:0;
+}
+.stats{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:10px;
+}
+.stat{
+  background:#edf3fb;
+  padding:15px;
+  border-radius:12px;
+}
+.stat small{display:block;color:#53657e}
+.stat b{font-size:21px;color:#123e78}
+.line{
+  padding:12px 0;
+  border-bottom:1px solid #ddd;
+  display:flex;
+  justify-content:space-between;
+  gap:10px;
+}
+.gold{
+  background:#efbd45;
+  color:#302000;
+}
+.wide{width:100%;margin-top:15px}
+label{
+  display:block;
+  margin:12px 0 5px;
+  font-weight:600;
+}
+input{
+  width:100%;
+  padding:12px;
+  border:1px solid #aabbd0;
+  border-radius:9px;
+  font:inherit;
+}
+.hidden{display:none!important}
+.notice{
+  background:#fff3d1;
+  color:#604400;
+  padding:14px;
+  border-radius:10px;
+  margin-top:12px;
+}
+footer{
+  text-align:center;
+  padding:20px;
+}
+a{color:#123e78}
+@media(min-width:650px){
+  .stats{grid-template-columns:repeat(4,1fr)}
+  .fields{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:12px;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+♟ SASARAM CHESS ACADEMY
+</header>
+
+<nav>
+<button class="active" data-tab="home">Home</button>
+<button data-tab="register">Register</button>
+<button data-tab="players">Players</button>
+</nav>
+
+<main>
+
+<section id="home">
+
+<img class="hero" src="banner.png"
+alt="Official SCA Tournament Banner">
+
+<div class="panel">
+
+<h2>Tournament Details</h2>
+
+<div class="stats">
+
+<div class="stat">
+<small>Date</small>
+<b>10 Jan 2027</b>
+</div>
+
+<div class="stat">
+<small>Entry Fee</small>
+<b>₹500</b>
+</div>
+
+<div class="stat">
+<small>Total Rounds</small>
+<b>5</b>
+</div>
+
+<div class="stat">
+<small>Limited Seats</small>
+<b>50</b>
+</div>
+
+</div>
+
+<p>
+<strong>Venue:</strong><br>
+Khel Bhawan, New Stadium,
+Fazalganj, Sasaram, Rohtas
+</p>
+
+<div class="line">
+Reporting <b>9:00 AM</b>
+</div>
+
+<div class="line">
+Round 1 <b>10:00 AM</b>
+</div>
+
+<div class="line">
+Prize Distribution <b>4:00 PM</b>
+</div>
+
+<div class="line">
+Conclusion <b>5:00 PM</b>
+</div>
+
+<p>Refreshments for all participants.</p>
+
+</div>
+
+<div class="panel">
+
+<h2>🏆 Awards & Categories</h2>
+
+<div class="line">Open 1st–5th</div>
+<div class="line">U-11 Champion</div>
+<div class="line">U-13 Champion</div>
+<div class="line">U-15 Champion</div>
+<div class="line">Best Female Player</div>
+<div class="line">Youngest Boy</div>
+<div class="line">Youngest Girl</div>
+<div class="line">Best School Trophy</div>
+<div class="line">Medals for remaining players</div>
+<div class="line">E-Certificate for all</div>
+
+</div>
+
+<div class="panel">
+
+<h2>Online Registration</h2>
+
+<p>
+Registration closes on 9 January 2027,
+11:00 PM, or when all 50 seats are filled.
+</p>
+
+<button class="gold wide" data-tab="register">
+Register Now →
+</button>
+
+</div>
+
+</section>
+
+<section id="register" class="hidden">
+
+<div class="panel">
+
+<h2>Player Registration</h2>
+
+<p>Entry Fee: ₹500</p>
+
+<form id="entry">
+
+<div class="fields">
+
+<div>
+<label for="name">Player Name</label>
+<input id="name" required maxlength="120">
+</div>
+
+<div>
+<label for="dob">Date of Birth</label>
+<input id="dob" type="date" required>
+</div>
+
+<div>
+<label for="mobile">Mobile Number</label>
+<input id="mobile" type="tel"
+pattern="[0-9]{10}" required>
+</div>
+
+<div>
+<label for="email">Gmail ID</label>
+<input id="email" type="email" required>
+</div>
+
+<div>
+<label for="city">City</label>
+<input id="city" required>
+</div>
+
+<div>
+<label for="school">District / School</label>
+<input id="school" required>
+</div>
+
+<div>
+<label for="fide_id">FIDE ID (Optional)</label>
+<input id="fide_id" inputmode="numeric">
+</div>
+
+<div>
+<label for="fide_rating">FIDE Rating (Optional)</label>
+<input id="fide_rating" type="number" min="1">
+</div>
+
+</div>
+
+<button type="submit" class="gold wide">
+Pay ₹500 & Register
+</button>
+
+</form>
+
+<div id="msg" class="notice hidden"></div>
+
+</div>
+
+</section>
+
+<section id="players" class="hidden">
+
+<div class="panel">
+
+<h2>Confirmed Players</h2>
+
+<p>
+Confirmed player list will be
+updated by the organiser.
+</p>
+
+</div>
+
+</section>
+
+</main>
+
+<footer>
+
+Organising Secretary:<br>
+SNA Ayush Kumar Sharma<br>
+
+<a href="tel:8409571524">
+8409571524
+</a>
+
+</footer>
+
+<script>
+
+const PAYMENT_LINK =
+"https://rzp.io/rzp/Op2Oda6X";
+
+function tab(id){
+
+["home","register","players"].forEach(x=>{
+document.getElementById(x)
+.classList.toggle("hidden",x!==id);
+});
+
+document.querySelectorAll("nav button")
+.forEach(b=>{
+b.classList.toggle(
+"active",b.dataset.tab===id
+);
+});
+
+window.scrollTo(0,0);
+
+}
+
+document.querySelectorAll("[data-tab]")
+.forEach(b=>{
+b.onclick=()=>tab(b.dataset.tab);
+});
+
+document.getElementById("dob").max =
+new Date().toISOString().slice(0,10);
+
+document.getElementById("entry")
+.addEventListener("submit",function(e){
+
+e.preventDefault();
+
+const msg=document.getElementById("msg");
+
+msg.classList.remove("hidden");
+
+msg.textContent=
+"Redirecting to Razorpay payment page. "+
+"Contact the organiser for registration confirmation.";
+
+window.location.href=PAYMENT_LINK;
+
+});
+
+</script>
+
+</body>
+</html>
