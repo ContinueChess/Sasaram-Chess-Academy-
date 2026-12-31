@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>शतरंज टूर्नामेंट पंजीकरण</title>
+    <style>
+        body { font-family: sans-serif; margin: 20px; background: #f4f4f9; }
+        .banner { background: #333; color: white; padding: 20px; text-align: center; }
+        .form-container, .admin-section, .pairing-section { background: white; padding: 20px; margin-top: 20px; border-radius: 8px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        input, select, button { width: 100%; padding: 10px; margin: 5px 0; box-sizing: border-box; }
+        button { background: #28a745; color: white; border: none; cursor: pointer; }
+        table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #f2f2f2; }
+    </style>
+</head>
+<body>
+
+    <div class="banner">
+        <h1>शतरंज टूर्नामेंट 2026</h1>
+        <p>पंजीकरण एवं लाइव पेयरिंग</p>
+    </div>
+
+    <div class="form-container">
+        <h2>खिलाड़ी पंजीकरण (अधिकतम 50 सीटें)</h2>
+        <form id="registrationForm">
+            <input type="text" id="name" placeholder="पूरा नाम" required>
+            <input type="number" id="fide" placeholder="FIDE रेटिंग (यदि हो)">
+            <input type="tel" id="phone" placeholder="WhatsApp नंबर" required>
+            <button type="submit">पंजीकरण और भुगतान करें</button>
+        </form>
+    </div>
+
+    <div class="admin-section">
+        <h2>एडमिन पैनल - पेयरिंग अपलोड</h2>
+        <input type="file" id="pairingFile" accept="image/*,.pdf">
+        <button onclick="uploadPairing()">पेयरिंग अपलोड करें</button>
+    </div>
+
+    <div class="pairing-section">
+        <h2>वर्तमान पेयरिंग तालिका</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>बोर्ड नंबर</th>
+                    <th>व्हाइट प्लेयर</th>
+                    <th>रेटिंग</th>
+                    <th>अंक</th>
+                    <th>परिणाम</th>
+                    <th>ब्लैक प्लेयर डिटेल्स</th>
+                </tr>
+            </thead>
+            <tbody id="pairingTableBody">
+                <!-- पेयरिंग डेटा यहाँ दिखाई देगा -->
+            </tbody>
+        </table>
+    </div>
+
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+    <script>
+        document.getElementById('registrationForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            // Razorpay integration logic here
+            alert('पंजीकरण सफल! व्हाट्सएप पर लिंक भेजा जाएगा।');
+        });
+
+        function uploadPairing() {
+            alert('पेयरिंग फ़ाइल अपलोड कर दी गई है।');
+        }
+    </script>
+</body>
+</html>
