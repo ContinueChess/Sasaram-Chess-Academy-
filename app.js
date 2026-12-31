@@ -561,6 +561,7 @@
       status("Player saved.");
     } catch (e) {
       fail(e);
+      console.error(e);
     }
   };
 
