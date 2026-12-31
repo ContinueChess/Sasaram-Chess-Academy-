@@ -65,9 +65,6 @@
     const af = !!a.fide_id, bf = !!b.fide_id;
     if (af !== bf) return af ? -1 : 1;
 
-    
-  async function refreshSeats() {
-    if (!sb) {
       $("seatCount").textContent = "50 seats maximum";
       return;
     }
