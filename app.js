@@ -65,11 +65,7 @@
     const af = !!a.fide_id, bf = !!b.fide_id;
     if (af !== bf) return af ? -1 : 1;
 
-    return surnameKey(a.full_name).localeCompare(
-      surnameKey(b.full_name)
-    );
-  }
-
+    
   async function refreshSeats() {
     if (!sb) {
       $("seatCount").textContent = "50 seats maximum";
