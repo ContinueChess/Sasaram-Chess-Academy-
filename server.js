@@ -1,18 +1,143 @@
-const express=require('express'), crypto=require('crypto'), {Pool}=require('pg');
-const app=express(), db=new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.PGSSL==='disable'?false:{rejectUnauthorized:false}});
-const key=process.env.RAZORPAY_KEY_ID, secret=process.env.RAZORPAY_KEY_SECRET, hook=process.env.RAZORPAY_WEBHOOK_SECRET;
-const deadline=new Date('2027-01-09T23:00:00+05:30');
-app.use((req,res,next)=>{res.set('Access-Control-Allow-Origin',process.env.SITE_ORIGIN||'https://continuechess.github.io');res.set('Access-Control-Allow-Headers','Content-Type');res.set('Access-Control-Allow-Methods','GET,POST,OPTIONS');if(req.method==='OPTIONS')return res.sendStatus(204);next()});
-function sig(data,s){return crypto.createHmac('sha256',s).update(data).digest('hex')}
-function equal(a,b){return typeof a==='string'&&a.length===b.length&&crypto.timingSafeEqual(Buffer.from(a),Buffer.from(b))}
-async function razor(path,body){let r=await fetch('https://api.razorpay.com/v1/'+path,{method:body?'POST':'GET',headers:{Authorization:'Basic '+Buffer.from(key+':'+secret).toString('base64'),'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});if(!r.ok)throw Error('Payment service unavailable');return r.json()}
-async function init(){await db.query(`CREATE TABLE IF NOT EXISTS entries(id text PRIMARY KEY, name text NOT NULL,dob date NOT NULL,mobile text NOT NULL,email text NOT NULL,city text NOT NULL,school text NOT NULL,order_id text UNIQUE,payment_id text UNIQUE,status text NOT NULL DEFAULT 'pending',created_at timestamptz DEFAULT now())`);await db.query('ALTER TABLE entries ADD COLUMN IF NOT EXISTS fide_id text, ADD COLUMN IF NOT EXISTS fide_rating integer')}
-async function confirm(order,payment){let c=await db.connect();try{await c.query('BEGIN');await c.query('SELECT pg_advisory_xact_lock(782001)');let e=(await c.query('SELECT * FROM entries WHERE order_id=$1 FOR UPDATE',[order])).rows[0];if(!e)throw Error('Unknown order');if(e.status==='confirmed'){await c.query('COMMIT');return true}let n=+(await c.query("SELECT count(*) FROM entries WHERE status='confirmed'")).rows[0].count;let ok=n<50;await c.query('UPDATE entries SET payment_id=$1,status=$2 WHERE id=$3',[payment,ok?'confirmed':'review',e.id]);await c.query('COMMIT');return ok}catch(e){await c.query('ROLLBACK');throw e}finally{c.release()}}
-async function paid(order,payment){let p=await razor('payments/'+encodeURIComponent(payment));if(p.order_id!==order||p.amount!==50000||p.currency!=='INR'||p.status!=='captured')throw Error('Payment not captured');return confirm(order,payment)}
-app.post('/webhook',express.raw({type:'application/json'}),async(req,res)=>{try{if(!hook||!equal(sig(req.body,hook),req.get('x-razorpay-signature')))return res.sendStatus(401);let e=JSON.parse(req.body);if(e.event==='payment.captured'){let p=e.payload.payment.entity;await paid(p.order_id,p.id)}res.sendStatus(200)}catch(e){res.sendStatus(500)}});
-app.use(express.json({limit:'12kb'}));
-app.get('/players',async(req,res)=>{try{let r=await db.query("SELECT name,city,school,fide_id,fide_rating FROM entries WHERE status='confirmed' ORDER BY created_at,id");res.json({players:r.rows,limit:50})}catch(e){res.status(500).json({error:'Unable to load players'})}});
-app.post('/order',async(req,res)=>{try{if(new Date()>deadline)return res.status(400).json({error:'Registration closed'});let {name,dob,mobile,email,city,school,fide_id,fide_rating}=req.body;let fid=fide_id==null||fide_id===''?null:fide_id;let rating=fide_rating==null||fide_rating===''?null:Number(fide_rating);if((fid!==null&&(typeof fid!=='string'||!/^\d{1,12}$/.test(fid)))||(rating!==null&&(!Number.isInteger(rating)||rating<1||rating>4000)))return res.status(400).json({error:'Check FIDE ID and rating'});let fields=[name,city,school];if(fields.some(x=>typeof x!=='string'||!x.trim()||x.length>120)||!/^\d{10}$/.test(mobile)||typeof email!=='string'||email.length>254||!/^\S+@gmail\.com$/i.test(email)||typeof dob!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(dob)||!Number.isFinite(Date.parse(dob))||new Date(dob)>new Date())return res.status(400).json({error:'Check registration details'});let n=+(await db.query("SELECT count(*) FROM entries WHERE status='confirmed'")).rows[0].count;if(n>=50)return res.status(409).json({error:'All seats filled'});let id=crypto.randomUUID();await db.query('INSERT INTO entries(id,name,dob,mobile,email,city,school,fide_id,fide_rating) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',[id,name.trim(),dob,mobile,email,city.trim(),school.trim(),fid,rating]);let o=await razor('orders',{amount:50000,currency:'INR',receipt:id});await db.query('UPDATE entries SET order_id=$1 WHERE id=$2',[o.id,id]);res.json({order_id:o.id,key,amount:50000,registration_id:id})}catch(e){res.status(500).json({error:'Unable to start payment'})}});
-app.post('/verify',async(req,res)=>{try{let {razorpay_order_id:o,razorpay_payment_id:p,razorpay_signature:s}=req.body;if(typeof o!=='string'||typeof p!=='string'||!/^order_[a-zA-Z0-9]+$/.test(o)||!/^pay_[a-zA-Z0-9]+$/.test(p)||!equal(sig(o+'|'+p,secret),s))return res.status(400).json({error:'Invalid payment signature'});let ok=await paid(o,p);res.json({confirmed:ok,message:ok?'Registration confirmed':'Payment received; contact organiser for refund review.'})}catch(e){res.status(202).json({confirmed:false,message:'Payment verification pending. Check player list or contact organiser.'})}});
-app.get('/health',(req,res)=>res.json({ok:true}));
-init().then(()=>app.listen(process.env.PORT||3000)).catch(e=>{console.error('Database initialization failed');process.exit(1)});
+'use strict';
+const express = require('express');
+const crypto = require('crypto');
+const { Pool } = require('pg');
+const app = express();
+const PORT = process.env.PORT || 3000;
+const DATABASE_URL = process.env.DATABASE_URL;
+const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID;
+const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET;
+const RAZORPAY_WEBHOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET || '';
+const allowedOrigins = (process.env.ALLOWED_ORIGINS || 'https://continuechess.github.io').split(',').map(x => x.trim()).filter(Boolean);
+const deadline = new Date('2027-01-09T23:00:00+05:30');
+const ENTRY_AMOUNT = 50000; // ₹500 in paise
+const MAX_ENTRIES = 50;
+if (!DATABASE_URL || !RAZORPAY_KEY_ID || !RAZORPAY_KEY_SECRET) {
+  console.error('Missing required environment variables: DATABASE_URL, RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET');
+  process.exit(1);
+}
+const db = new Pool({ connectionString: DATABASE_URL, ssl: process.env.PGSSL === 'disable' ? false : { rejectUnauthorized: false }, max: 5, connectionTimeoutMillis: 10000 });
+app.disable('x-powered-by');
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (!origin || allowedOrigins.includes(origin)) {
+    if (origin) res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Vary', 'Origin');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Razorpay-Signature');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  } else return res.status(403).json({ error: 'Origin not allowed' });
+  if (req.method === 'OPTIONS') return res.sendStatus(204);
+  next();
+});
+function safeEqual(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  const aa = Buffer.from(a); const bb = Buffer.from(b);
+  return aa.length === bb.length && crypto.timingSafeEqual(aa, bb);
+}
+function hmac(value, secret) { return crypto.createHmac('sha256', secret).update(value).digest('hex'); }
+async function razorpayRequest(path, body) {
+  const response = await fetch('https://api.razorpay.com/v1/' + path, {
+    method: body ? 'POST' : 'GET',
+    headers: { Authorization: 'Basic ' + Buffer.from(RAZORPAY_KEY_ID + ':' + RAZORPAY_KEY_SECRET).toString('base64'), 'Content-Type': 'application/json' },
+    ...(body ? { body: JSON.stringify(body) } : {})
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error('Razorpay request failed: ' + (result.error?.description || response.status));
+  return result;
+}
+async function initDb() {
+  await db.query(`CREATE TABLE IF NOT EXISTS entries (
+    id text PRIMARY KEY, name text NOT NULL, dob date NOT NULL, mobile text NOT NULL,
+    email text NOT NULL, city text NOT NULL, school text NOT NULL,
+    fide_id text, fide_rating integer, order_id text UNIQUE, payment_id text UNIQUE,
+    status text NOT NULL DEFAULT 'pending', created_at timestamptz NOT NULL DEFAULT now()
+  )`);
+  await db.query('CREATE INDEX IF NOT EXISTS entries_status_created_idx ON entries(status, created_at)');
+}
+async function confirmPayment(orderId, paymentId) {
+  const client = await db.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT pg_advisory_xact_lock(782001)');
+    const entry = (await client.query('SELECT * FROM entries WHERE order_id=$1 FOR UPDATE', [orderId])).rows[0];
+    if (!entry) throw new Error('Registration order not found');
+    if (entry.status === 'confirmed') { await client.query('COMMIT'); return true; }
+    const count = Number((await client.query("SELECT count(*) FROM entries WHERE status='confirmed'")).rows[0].count);
+    const hasSeat = count < MAX_ENTRIES;
+    await client.query('UPDATE entries SET payment_id=$1,status=$2 WHERE id=$3', [paymentId, hasSeat ? 'confirmed' : 'review', entry.id]);
+    await client.query('COMMIT');
+    return hasSeat;
+  } catch (err) { await client.query('ROLLBACK'); throw err; }
+  finally { client.release(); }
+}
+async function validateCapturedPayment(orderId, paymentId) {
+  const payment = await razorpayRequest('payments/' + encodeURIComponent(paymentId));
+  if (payment.order_id !== orderId || payment.amount !== ENTRY_AMOUNT || payment.currency !== 'INR' || payment.status !== 'captured') throw new Error('Payment is not captured for this order');
+  return confirmPayment(orderId, paymentId);
+}
+// Razorpay webhook must receive the raw request body for signature verification.
+app.post('/webhook', express.raw({ type: 'application/json', limit: '100kb' }), async (req, res) => {
+  try {
+    if (!RAZORPAY_WEBHOOK_SECRET) return res.status(503).send('Webhook secret not configured');
+    const signature = req.get('x-razorpay-signature') || '';
+    if (!safeEqual(hmac(req.body, RAZORPAY_WEBHOOK_SECRET), signature)) return res.sendStatus(401);
+    const event = JSON.parse(req.body.toString('utf8'));
+    if (event.event === 'payment.captured') {
+      const payment = event.payload?.payment?.entity;
+      if (payment?.order_id && payment?.id) await validateCapturedPayment(payment.order_id, payment.id);
+    }
+    return res.sendStatus(200);
+  } catch (err) { console.error('Webhook processing failed:', err.message); return res.sendStatus(500); }
+});
+app.use(express.json({ limit: '16kb' }));
+app.get('/health', async (req, res) => {
+  try { await db.query('SELECT 1'); res.json({ ok: true, database: 'connected' }); }
+  catch (err) { res.status(503).json({ ok: false, database: 'unavailable' }); }
+});
+app.get('/players', async (req, res) => {
+  try {
+    const result = await db.query("SELECT name,city,school,fide_id,fide_rating FROM entries WHERE status='confirmed' ORDER BY created_at ASC,id ASC");
+    res.json({ players: result.rows, limit: MAX_ENTRIES });
+  } catch (err) { console.error('Player list error:', err.message); res.status(500).json({ error: 'Unable to load players' }); }
+});
+app.post('/order', async (req, res) => {
+  try {
+    if (Date.now() > deadline.getTime()) return res.status(400).json({ error: 'Registration is closed.' });
+    const { name, dob, mobile, email, city, school } = req.body || {};
+    let { fide_id, fide_rating } = req.body || {};
+    fide_id = fide_id == null || fide_id === '' ? null : String(fide_id).trim();
+    fide_rating = fide_rating == null || fide_rating === '' ? null : Number(fide_rating);
+    const requiredText = [name, city, school];
+    if (requiredText.some(v => typeof v !== 'string' || !v.trim() || v.trim().length > 120) ||
+        typeof mobile !== 'string' || !/^\d{10}$/.test(mobile) ||
+        typeof email !== 'string' || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
+        typeof dob !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dob) || Number.isNaN(Date.parse(dob)) || new Date(dob) > new Date()) {
+      return res.status(400).json({ error: 'Please check all required registration details.' });
+    }
+    if (fide_id !== null && !/^\d{1,12}$/.test(fide_id)) return res.status(400).json({ error: 'Please check the FIDE ID.' });
+    if (fide_rating !== null && (!Number.isInteger(fide_rating) || fide_rating < 1 || fide_rating > 4000)) return res.status(400).json({ error: 'Please check the FIDE rating.' });
+    const confirmed = Number((await db.query("SELECT count(*) FROM entries WHERE status='confirmed'")).rows[0].count);
+    if (confirmed >= MAX_ENTRIES) return res.status(409).json({ error: 'All 50 confirmed seats are filled.' });
+    const registrationId = crypto.randomUUID();
+    await db.query('INSERT INTO entries(id,name,dob,mobile,email,city,school,fide_id,fide_rating) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',
+      [registrationId, name.trim(), dob, mobile, email.trim(), city.trim(), school.trim(), fide_id, fide_rating]);
+    const order = await razorpayRequest('orders', { amount: ENTRY_AMOUNT, currency: 'INR', receipt: registrationId });
+    await db.query('UPDATE entries SET order_id=$1 WHERE id=$2', [order.id, registrationId]);
+    res.json({ order_id: order.id, key: RAZORPAY_KEY_ID, amount: ENTRY_AMOUNT, registration_id: registrationId });
+  } catch (err) { console.error('Order creation failed:', err.message); res.status(500).json({ error: 'Unable to start payment. Please try again later.' }); }
+});
+app.post('/verify', async (req, res) => {
+  try {
+    const { razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: signature } = req.body || {};
+    if (typeof orderId !== 'string' || typeof paymentId !== 'string' || typeof signature !== 'string' ||
+        !/^order_[A-Za-z0-9]+$/.test(orderId) || !/^pay_[A-Za-z0-9]+$/.test(paymentId) ||
+        !safeEqual(hmac(orderId + '|' + paymentId, RAZORPAY_KEY_SECRET), signature)) {
+      return res.status(400).json({ confirmed: false, error: 'Invalid payment signature.' });
+    }
+    const confirmed = await validateCapturedPayment(orderId, paymentId);
+    return res.json({ confirmed, message: confirmed ? 'Registration confirmed successfully.' : 'Payment received, but all seats are filled. Please contact the organiser for assistance.' });
+  } catch (err) { console.error('Payment verification pending:', err.message); return res.status(202).json({ confirmed: false, message: 'Payment verification is pending. Please contact the organiser with your payment ID.' }); }
+});
+app.use((req, res) => res.status(404).json({ error: 'Endpoint not found' }));
+initDb().then(() => app.listen(PORT, () => console.log('SCA tournament API listening on port ' + PORT)))
+  .catch(err => { console.error('Database initialization failed:', err.message); process.exit(1); });

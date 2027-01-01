@@ -1,0 +1,28 @@
+SASARAM CHESS ACADEMY - 1st SCA Open Chess Tournament 2027
+
+FILES
+- index.html: GitHub Pages website (includes the correct Render API URL).
+- banner.png: existing tournament banner.
+- server.js: Render backend, PostgreSQL registration storage, Razorpay order and payment verification.
+- package.json: Render Node dependencies.
+- config.js: intentionally contains no secrets and is not required by the page.
+- .env.example: names of the Render environment variables (example values only).
+
+IMPORTANT: Uploading code alone does not connect a database or activate Razorpay. The backend requires a real PostgreSQL connection string and Razorpay API credentials. Never put RAZORPAY_KEY_SECRET, DATABASE_URL, or webhook secrets in index.html, config.js, GitHub, or a public message.
+
+GITHUB PAGES
+1. Replace the repository's index.html with this index.html and keep banner.png in the same root folder.
+2. Commit/push the changes. GitHub Pages should publish the updated page.
+
+RENDER
+1. Replace server.js and package.json in the Render-connected repository.
+2. Render service settings: Build Command: npm install; Start Command: npm start; Runtime: Node.
+3. Add DATABASE_URL, RAZORPAY_KEY_ID, and RAZORPAY_KEY_SECRET in Render -> Environment. DATABASE_URL must be the full PostgreSQL connection string from the Supabase project's database connection settings, not just the Supabase host name.
+4. Set ALLOWED_ORIGINS=https://continuechess.github.io
+5. Optional but recommended: set RAZORPAY_WEBHOOK_SECRET to a long random value, then create a Razorpay webhook pointing to https://sasaram-chess-academy.onrender.com/webhook and subscribe to payment.captured. The same secret must be configured in Render.
+6. Redeploy. Open https://sasaram-chess-academy.onrender.com/health; expected JSON is {"ok":true,"database":"connected"}.
+
+PAYMENT KEYS
+Use Razorpay's API Key ID and Key Secret from the same mode (test or live). Test mode payments are not real. Do not share the Key Secret.
+
+The code keeps the supplied event details: 10 Jan 2027, ₹500, 5 rounds, 50 seats, Khel Bhawan, Fazalganj, Sasaram, and registration deadline 9 Jan 2027 at 11:00 PM IST.
