@@ -1,3 +1,4 @@
+
 'use strict';
 
 const express = require('express');
@@ -11,17 +12,15 @@ const DATABASE_URL = process.env.DATABASE_URL;
 const RAZORPAY_KEY_ID = process.env.RAZORPAY_KEY_ID;
 const RAZORPAY_KEY_SECRET = process.env.RAZORPAY_KEY_SECRET;
 const RAZORPAY_WEBHOOK_SECRET = process.env.RAZORPAY_WEBHOOK_SECRET || '';
-
-const RESEND_API_KEY = process.env.RESEND_API_KEY;
-const EMAIL_FROM = process.env.EMAIL_FROM;
+const RESEND_API_KEY = process.env.RESEND_API_KEY || '';
+const EMAIL_FROM = process.env.EMAIL_FROM || '';
 
 const allowedOrigins = (
-  process.env.ALLOWED_ORIGINS ||
-  'https://continuechess.github.io'
+  process.env.ALLOWED_ORIGINS || 'https://continuechess.github.io'
 ).split(',').map(x => x.trim()).filter(Boolean);
 
 const deadline = new Date('2027-01-09T23:00:00+05:30');
-const ENTRY_AMOUNT = 50000;
+const ENTRY_AMOUNT = 50000; // ₹500 in paise
 const MAX_ENTRIES = 50;
 
 if (!DATABASE_URL || !RAZORPAY_KEY_ID || !RAZORPAY_KEY_SECRET) {
@@ -29,12 +28,6 @@ if (!DATABASE_URL || !RAZORPAY_KEY_ID || !RAZORPAY_KEY_SECRET) {
     'Missing required environment variables: DATABASE_URL, RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET'
   );
   process.exit(1);
-}
-
-if (!RESEND_API_KEY || !EMAIL_FROM) {
-  console.warn(
-    'Email service is not configured. Confirmation emails will not be sent.'
-  );
 }
 
 const db = new Pool({
@@ -48,11 +41,15 @@ const db = new Pool({
 
 app.disable('x-powered-by');
 
+// CORS
 app.use((req, res, next) => {
   const origin = req.headers.origin;
 
   if (!origin || allowedOrigins.includes(origin)) {
-    if (origin) res.setHeader('Access-Control-Allow-Origin', origin);
+    if (origin) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+    }
+
     res.setHeader('Vary', 'Origin');
     res.setHeader(
       'Access-Control-Allow-Headers',
@@ -63,21 +60,51 @@ app.use((req, res, next) => {
     return res.status(403).json({ error: 'Origin not allowed' });
   }
 
-  if (req.method === 'OPTIONS') return res.sendStatus(204);
+  if (req.method === 'OPTIONS') {
+    return res.sendStatus(204);
+  }
+
   next();
 });
 
+// Helpers
 function safeEqual(a, b) {
-  if (typeof a !== 'string' || typeof b !== 'string') return false;
+  if (typeof a !== 'string' || typeof b !== 'string') {
+    return false;
+  }
+
   const aa = Buffer.from(a);
   const bb = Buffer.from(b);
-  return aa.length === bb.length && crypto.timingSafeEqual(aa, bb);
+
+  return aa.length === bb.length &&
+    crypto.timingSafeEqual(aa, bb);
 }
 
 function hmac(value, secret) {
-  return crypto.createHmac('sha256', secret).update(value).digest('hex');
+  return crypto
+    .createHmac('sha256', secret)
+    .update(value)
+    .digest('hex');
 }
 
+function validDateOfBirth(value) {
+  if (typeof value !== 'string' ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return false;
+  }
+
+  const date = new Date(`${value}T00:00:00.000Z`);
+
+  if (Number.isNaN(date.getTime())) return false;
+
+  // Reject impossible dates such as 2027-02-31.
+  if (date.toISOString().slice(0, 10) !== value) return false;
+
+  const today = new Date().toISOString().slice(0, 10);
+  return value <= today;
+}
+
+// Razorpay API request
 async function razorpayRequest(path, body) {
   const response = await fetch(
     'https://api.razorpay.com/v1/' + path,
@@ -107,84 +134,7 @@ async function razorpayRequest(path, body) {
   return result;
 }
 
-// Send confirmation email using Resend
-async function sendConfirmationEmail(entry) {
-  if (!RESEND_API_KEY || !EMAIL_FROM) {
-    console.warn('Email skipped: Resend is not configured.');
-    return false;
-  }
-
-  const safeName = String(entry.name)
-    .replace(/[&<>"']/g, ch => ({
-      '&': '&amp;',
-      '<': '&lt;',
-      '>': '&gt;',
-      '"': '&quot;',
-      "'": '&#39;'
-    })[ch]);
-
-  const registrationId = String(entry.id);
-
-  const emailBody = `
-    <div style="font-family:Arial,sans-serif;line-height:1.6;color:#222">
-      <h2>Registration Confirmed!</h2>
-
-      <p>Dear ${safeName},</p>
-
-      <p>
-        Congratulations! Your registration for the
-        <strong>1st SCA Open Chess Tournament 2027</strong>
-        has been successfully confirmed.
-      </p>
-
-      <h3>Registration Details</h3>
-
-      <p><strong>Player Name:</strong> ${safeName}</p>
-      <p><strong>Registration ID:</strong> ${registrationId}</p>
-      <p><strong>Tournament Date:</strong> 10 January 2027</p>
-      <p><strong>Entry Fee:</strong> ₹500</p>
-      <p><strong>Payment Status:</strong> Successful</p>
-
-      <p>
-        Thank you for registering with Sasaram Chess Academy.
-        We look forward to welcoming you to the tournament!
-      </p>
-
-      <p>
-        Regards,<br>
-        <strong>Organising Team</strong><br>
-        Sasaram Chess Academy
-      </p>
-    </div>
-  `;
-
-  const response = await fetch('https://api.resend.com/emails', {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${RESEND_API_KEY}`,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({
-      from: EMAIL_FROM,
-      to: [entry.email],
-      subject: 'Registration Confirmed - 1st SCA Open Chess Tournament 2027',
-      html: emailBody
-    })
-  });
-
-  const result = await response.json().catch(() => ({}));
-
-  if (!response.ok) {
-    throw new Error(
-      'Resend email failed: ' +
-      (result.message || result.error || response.status)
-    );
-  }
-
-  console.log('Confirmation email accepted by Resend:', result.id);
-  return true;
-}
-
+// Database initialization
 async function initDb() {
   await db.query(`
     CREATE TABLE IF NOT EXISTS entries (
@@ -200,60 +150,82 @@ async function initDb() {
       order_id text UNIQUE,
       payment_id text UNIQUE,
       status text NOT NULL DEFAULT 'pending',
+      email_sent_at timestamptz,
       created_at timestamptz NOT NULL DEFAULT now()
     )
   `);
+
+  await db.query(
+    'ALTER TABLE entries ADD COLUMN IF NOT EXISTS email_sent_at timestamptz'
+  );
 
   await db.query(`
     CREATE INDEX IF NOT EXISTS entries_status_created_idx
     ON entries(status, created_at)
   `);
-
-  // Track whether confirmation email was successfully sent
-  await db.query(`
-    ALTER TABLE entries
-    ADD COLUMN IF NOT EXISTS email_sent_at timestamptz
-  `);
 }
 
+// Confirm payment safely and only once
 async function confirmPayment(orderId, paymentId) {
   const client = await db.connect();
 
   try {
     await client.query('BEGIN');
+
+    // Serialize seat allocation and payment confirmation.
     await client.query('SELECT pg_advisory_xact_lock(782001)');
 
-    const entry = (
-      await client.query(
-        'SELECT * FROM entries WHERE order_id=$1 FOR UPDATE',
-        [orderId]
-      )
-    ).rows[0];
-
-    if (!entry) throw new Error('Registration order not found');
-
-    if (entry.status === 'confirmed') {
-      await client.query('COMMIT');
-      return true;
-    }
-
-    const count = Number(
-      (
-        await client.query(
-          "SELECT count(*) FROM entries WHERE status='confirmed'"
-        )
-      ).rows[0].count
+    const entryResult = await client.query(
+      'SELECT * FROM entries WHERE order_id=$1 FOR UPDATE',
+      [orderId]
     );
 
-    const hasSeat = count < MAX_ENTRIES;
+    const entry = entryResult.rows[0];
 
-    await client.query(
-      'UPDATE entries SET payment_id=$1,status=$2 WHERE id=$3',
-      [paymentId, hasSeat ? 'confirmed' : 'review', entry.id]
+    if (!entry) {
+      throw new Error('Registration order not found');
+    }
+
+    // A confirmed registration cannot be linked to another payment.
+    if (entry.status === 'confirmed') {
+      if (entry.payment_id !== paymentId) {
+        throw new Error('Payment ID mismatch for confirmed registration');
+      }
+
+      await client.query('COMMIT');
+      return entry;
+    }
+
+    // A payment ID cannot be reused for another registration.
+    const duplicate = await client.query(
+      'SELECT id FROM entries WHERE payment_id=$1 AND id<>$2',
+      [paymentId, entry.id]
+    );
+
+    if (duplicate.rowCount > 0) {
+      throw new Error('This payment is already linked to another registration');
+    }
+
+    const countResult = await client.query(
+      "SELECT count(*) FROM entries WHERE status='confirmed'"
+    );
+
+    const confirmedCount = Number(countResult.rows[0].count);
+    const hasSeat = confirmedCount < MAX_ENTRIES;
+
+    const newStatus = hasSeat ? 'confirmed' : 'review';
+
+    const updatedResult = await client.query(
+      `UPDATE entries
+       SET payment_id=$1, status=$2
+       WHERE id=$3
+       RETURNING *`,
+      [paymentId, newStatus, entry.id]
     );
 
     await client.query('COMMIT');
-    return hasSeat;
+
+    return updatedResult.rows[0];
 
   } catch (err) {
     await client.query('ROLLBACK');
@@ -263,35 +235,99 @@ async function confirmPayment(orderId, paymentId) {
   }
 }
 
-async function sendEmailForOrder(orderId) {
-  if (!RESEND_API_KEY || !EMAIL_FROM) return;
+// Confirmation email
+async function sendRegistrationEmail(entry) {
+  if (!RESEND_API_KEY || !EMAIL_FROM) {
+    console.warn(
+      'Confirmation email not sent: configure RESEND_API_KEY and EMAIL_FROM.'
+    );
+    return false;
+  }
 
-  const entry = (
-    await db.query(
-      `SELECT * FROM entries
-       WHERE order_id=$1 AND status='confirmed'`,
-      [orderId]
-    )
-  ).rows[0];
+  const claim = await db.query(
+    `UPDATE entries
+     SET email_sent_at=now()
+     WHERE id=$1
+       AND status='confirmed'
+       AND email_sent_at IS NULL
+     RETURNING id`,
+    [entry.id]
+  );
 
-  if (!entry || entry.email_sent_at) return;
+  if (!claim.rowCount) return false;
+
+  const subject =
+    'Registration Confirmed – 1st SCA Open Chess Tournament 2027';
+
+  const textBody =
+`Dear ${entry.name},
+
+Your registration for the 1st SCA Open Chess Tournament 2027 has been successfully confirmed.
+
+Registration ID: ${entry.id}
+Player Name: ${entry.name}
+Tournament Date: 10 January 2027
+Venue: Khel Bhawan, Fazalganj, Sasaram
+Entry Fee: INR 500
+Payment Status: Successful
+
+Thank you for registering with Sasaram Chess Academy.
+
+Regards,
+Organising Team
+Sasaram Chess Academy`;
 
   try {
-    const sent = await sendConfirmationEmail(entry);
+    const response = await fetch(
+      'https://api.resend.com/emails',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${RESEND_API_KEY}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          from: EMAIL_FROM,
+          to: [entry.email],
+          subject,
+          text: textBody
+        })
+      }
+    );
 
-    if (sent) {
-      await db.query(
-        `UPDATE entries
-         SET email_sent_at=now()
-         WHERE id=$1 AND email_sent_at IS NULL`,
-        [entry.id]
+    const result = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      throw new Error(
+        result.message || result.error ||
+        `Resend HTTP ${response.status}`
       );
     }
+
+    console.log(
+      'Registration confirmation email sent:',
+      entry.id
+    );
+
+    return true;
+
   } catch (err) {
-    console.error('Confirmation email error:', err.message);
+    await db.query(
+      'UPDATE entries SET email_sent_at=NULL WHERE id=$1',
+      [entry.id]
+    ).catch(() => {});
+
+    console.error(
+      'Confirmation email failed:',
+      entry.id,
+      err.message
+    );
+
+    return false;
   }
 }
 
+// Verify payment directly with Razorpay
 async function validateCapturedPayment(orderId, paymentId) {
   const payment = await razorpayRequest(
     'payments/' + encodeURIComponent(paymentId)
@@ -306,16 +342,16 @@ async function validateCapturedPayment(orderId, paymentId) {
     throw new Error('Payment is not captured for this order');
   }
 
-  const confirmed = await confirmPayment(orderId, paymentId);
+  const entry = await confirmPayment(orderId, paymentId);
 
-  if (confirmed) {
-    await sendEmailForOrder(orderId);
+  if (entry.status === 'confirmed') {
+    await sendRegistrationEmail(entry);
   }
 
-  return confirmed;
+  return entry.status === 'confirmed';
 }
 
-// Razorpay webhook: raw body required for signature verification
+// Razorpay webhook - raw body must be used for signature verification.
 app.post(
   '/webhook',
   express.raw({ type: 'application/json', limit: '100kb' }),
@@ -325,14 +361,19 @@ app.post(
         return res.status(503).send('Webhook secret not configured');
       }
 
-      const signature = req.get('x-razorpay-signature') || '';
+      if (!Buffer.isBuffer(req.body)) {
+        return res.status(400).send('Invalid webhook body');
+      }
 
-      if (
-        !safeEqual(
-          hmac(req.body, RAZORPAY_WEBHOOK_SECRET),
-          signature
-        )
-      ) {
+      const signature =
+        req.get('x-razorpay-signature') || '';
+
+      const expected = hmac(
+        req.body,
+        RAZORPAY_WEBHOOK_SECRET
+      );
+
+      if (!safeEqual(expected, signature)) {
         return res.sendStatus(401);
       }
 
@@ -358,12 +399,19 @@ app.post(
   }
 );
 
+// JSON parser must come after webhook raw-body route.
 app.use(express.json({ limit: '16kb' }));
 
+// Health check
 app.get('/health', async (req, res) => {
   try {
     await db.query('SELECT 1');
-    res.json({ ok: true, database: 'connected' });
+
+    res.json({
+      ok: true,
+      database: 'connected'
+    });
+
   } catch (err) {
     res.status(503).json({
       ok: false,
@@ -372,14 +420,23 @@ app.get('/health', async (req, res) => {
   }
 });
 
+// Confirmed player list - DOB included
 app.get('/players', async (req, res) => {
   try {
-    const result = await db.query(
-      `SELECT name,city,school,fide_id,fide_rating
-       FROM entries
-       WHERE status='confirmed'
-       ORDER BY created_at ASC,id ASC`
-    );
+    const result = await db.query(`
+      SELECT
+        name,
+        dob,
+        city,
+        school,
+        fide_id,
+        fide_rating
+      FROM entries
+      WHERE status='confirmed'
+      ORDER BY created_at ASC, id ASC
+    `);
+
+    res.setHeader('Cache-Control', 'no-store');
 
     res.json({
       players: result.rows,
@@ -388,13 +445,17 @@ app.get('/players', async (req, res) => {
 
   } catch (err) {
     console.error('Player list error:', err.message);
+
     res.status(500).json({
       error: 'Unable to load players'
     });
   }
 });
 
+// Create registration and Razorpay order
 app.post('/order', async (req, res) => {
+  let registrationId = null;
+
   try {
     if (Date.now() > deadline.getTime()) {
       return res.status(400).json({
@@ -411,7 +472,10 @@ app.post('/order', async (req, res) => {
       school
     } = req.body || {};
 
-    let { fide_id, fide_rating } = req.body || {};
+    let {
+      fide_id,
+      fide_rating
+    } = req.body || {};
 
     fide_id =
       fide_id == null || fide_id === ''
@@ -427,20 +491,17 @@ app.post('/order', async (req, res) => {
 
     if (
       requiredText.some(
-        v =>
-          typeof v !== 'string' ||
-          !v.trim() ||
-          v.trim().length > 120
+        value =>
+          typeof value !== 'string' ||
+          !value.trim() ||
+          value.trim().length > 120
       ) ||
       typeof mobile !== 'string' ||
       !/^\d{10}$/.test(mobile) ||
       typeof email !== 'string' ||
       email.length > 254 ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ||
-      typeof dob !== 'string' ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(dob) ||
-      Number.isNaN(Date.parse(dob)) ||
-      new Date(dob) > new Date()
+      !validDateOfBirth(dob)
     ) {
       return res.status(400).json({
         error: 'Please check all required registration details.'
@@ -483,7 +544,7 @@ app.post('/order', async (req, res) => {
       });
     }
 
-    const registrationId = crypto.randomUUID();
+    registrationId = crypto.randomUUID();
 
     await db.query(
       `INSERT INTO entries
@@ -502,11 +563,14 @@ app.post('/order', async (req, res) => {
       ]
     );
 
-    const order = await razorpayRequest('orders', {
-      amount: ENTRY_AMOUNT,
-      currency: 'INR',
-      receipt: registrationId
-    });
+    const order = await razorpayRequest(
+      'orders',
+      {
+        amount: ENTRY_AMOUNT,
+        currency: 'INR',
+        receipt: registrationId
+      }
+    );
 
     await db.query(
       'UPDATE entries SET order_id=$1 WHERE id=$2',
@@ -523,12 +587,22 @@ app.post('/order', async (req, res) => {
   } catch (err) {
     console.error('Order creation failed:', err.message);
 
+    // Remove an unused pending registration if order creation failed.
+    if (registrationId) {
+      await db.query(
+        `DELETE FROM entries
+         WHERE id=$1 AND order_id IS NULL AND status='pending'`,
+        [registrationId]
+      ).catch(() => {});
+    }
+
     res.status(500).json({
       error: 'Unable to start payment. Please try again later.'
     });
   }
 });
 
+// Verify Razorpay checkout payment
 app.post('/verify', async (req, res) => {
   try {
     const {
@@ -570,7 +644,10 @@ app.post('/verify', async (req, res) => {
     });
 
   } catch (err) {
-    console.error('Payment verification pending:', err.message);
+    console.error(
+      'Payment verification pending:',
+      err.message
+    );
 
     return res.status(202).json({
       confirmed: false,
@@ -580,10 +657,14 @@ app.post('/verify', async (req, res) => {
   }
 });
 
+// 404
 app.use((req, res) => {
-  res.status(404).json({ error: 'Endpoint not found' });
+  res.status(404).json({
+    error: 'Endpoint not found'
+  });
 });
 
+// Start server
 initDb()
   .then(() => {
     app.listen(PORT, () => {
