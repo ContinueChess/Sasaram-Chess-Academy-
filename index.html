@@ -63,7 +63,7 @@ footer{text-align:center;padding:20px;background:var(--navy);color:#fff;line-hei
 <button id="payBtn" type="submit" class="gold wide">Pay ₹500 &amp; Register</button>
 </form><div id="msg" class="notice hidden" role="status" aria-live="polite"></div>
 </div></section>
-<section id="players" class="hidden"><div class="panel"><h2>Confirmed Players</h2><p id="playersStatus">Loading confirmed players…</p><div class="table-wrap"><table id="playersTable" class="hidden"><thead><tr><th>S.No.</th><th>Player Name</th><th>City</th><th>School / District</th><th>FIDE ID</th><th>Rating</th></tr></thead><tbody id="playersBody"></tbody></table></div><button type="button" class="wide" onclick="loadPlayers()">Refresh Player List</button></div></section>
+<section id="players" class="hidden"><div class="panel"><h2>Confirmed Players</h2><p id="playersStatus">Loading confirmed players…</p><div class="table-wrap"><table id="playersTable" class="hidden"><thead><tr><th>S.No.</th><th>Player Name</th><th>th>DOB</th>City</th><th>School / District</th><th>FIDE ID</th><th>Rating</th></tr></thead><tbody id="playersBody"></tbody></table></div><button type="button" class="wide" onclick="loadPlayers()">Refresh Player List</button></div></section>
 </main>
 <footer>Organising Secretary:<br><strong>SNA Ayush Kumar Sharma</strong><br><a href="tel:84099571524">84099571524</a><br>Sasaram Chess Academy</footer>
 <script>
@@ -86,7 +86,7 @@ form.addEventListener('submit',async e=>{
  try{
   const response=await fetch(API_BASE+'/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
   const order=await response.json();if(!response.ok)throw new Error(order.error||'Unable to create payment order.');
-  const options={key:order.key,amount:order.amount,currency:'INR',name:'Sasaram Chess Academy',description:'1st SCA Open Chess Tournament 2027 Registration',order_id:order.order_id,prefill:{name:data.name,email:data.email,contact:data.mobile},notes:{registration_id:order.registration_id},theme:{color:'#123e78'},
+  const options={key:order.key,amount:order.amount,currency:'INR',name:'Sasaram Chess Academy',description:'1st SCA Open Chess Tournament 2027 Registration',order_id:order.order_id,prefill:{name:data.name,email:data.emailrow.insertCell().textContent = data.dob;contact:data.mobile},notes:{registration_id:order.registration_id},theme:{color:'#123e78'},
    handler:async function(payment){showMessage('Payment received. Verifying payment securely…');try{const vr=await fetch(API_BASE+'/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payment)});const result=await vr.json();if(result.confirmed){showMessage('Registration confirmed successfully! Your name will appear in the confirmed player list.','success');form.reset();dobInput.max=new Date().toISOString().slice(0,10);}else{showMessage(result.message||'Payment verification is pending. Please contact the organiser with your payment ID.','error');}}catch(err){showMessage('Payment was submitted, but verification could not be completed now. Please contact the organiser with payment ID: '+payment.razorpay_payment_id,'error');}}
   };
   const checkout=new Razorpay(options);checkout.on('payment.failed',function(resp){const reason=resp.error&&resp.error.description?resp.error.description:'Payment was not completed.';showMessage(reason+' You can try again.','error');});checkout.open();
