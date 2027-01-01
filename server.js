@@ -51,12 +51,10 @@ app.use((req, res, next) => {
     }
 
     res.setHeader('Vary', 'Origin');
-
     res.setHeader(
       'Access-Control-Allow-Headers',
       'Content-Type, X-Razorpay-Signature'
     );
-
     res.setHeader(
       'Access-Control-Allow-Methods',
       'GET, POST, OPTIONS'
@@ -74,7 +72,7 @@ app.use((req, res, next) => {
   next();
 });
 
-// SAFE SIGNATURE COMPARISON
+// Signature verification
 function safeEqual(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string') {
     return false;
@@ -87,7 +85,6 @@ function safeEqual(a, b) {
     crypto.timingSafeEqual(aa, bb);
 }
 
-// HMAC SIGNATURE
 function hmac(value, secret) {
   return crypto
     .createHmac('sha256', secret)
@@ -95,7 +92,7 @@ function hmac(value, secret) {
     .digest('hex');
 }
 
-// DATE OF BIRTH VALIDATION
+// Date of birth validation
 function validDateOfBirth(value) {
   if (
     typeof value !== 'string' ||
@@ -117,28 +114,25 @@ function validDateOfBirth(value) {
   return value <= today;
 }
 
-// NORMALIZE PLAYER NAME
+// Normalize player name
 function normalizeName(name) {
   return name.trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
-// RAZORPAY API REQUEST
+// Razorpay API
 async function razorpayRequest(path, body) {
   const response = await fetch(
     'https://api.razorpay.com/v1/' + path,
     {
       method: body ? 'POST' : 'GET',
-
       headers: {
         Authorization:
           'Basic ' +
           Buffer.from(
             RAZORPAY_KEY_ID + ':' + RAZORPAY_KEY_SECRET
           ).toString('base64'),
-
         'Content-Type': 'application/json'
       },
-
       ...(body ? { body: JSON.stringify(body) } : {})
     }
   );
@@ -155,7 +149,7 @@ async function razorpayRequest(path, body) {
   return result;
 }
 
-// DATABASE INITIALIZATION
+// Database initialization
 async function initDb() {
   await db.query(`
     CREATE TABLE IF NOT EXISTS entries (
@@ -187,7 +181,7 @@ async function initDb() {
   `);
 }
 
-// CONFIRM PAYMENT
+// Confirm payment and prevent duplicate confirmation
 async function confirmPayment(orderId, paymentId) {
   const client = await db.connect();
 
@@ -233,19 +227,21 @@ async function confirmPayment(orderId, paymentId) {
       throw new Error('Payment already linked');
     }
 
-    // CHECK DUPLICATE PLAYER
+    // Check duplicate player
     const samePlayer = await client.query(
       `SELECT id FROM entries
        WHERE status='confirmed'
        AND lower(regexp_replace(
          trim(name), '[[:space:]]+', ' ', 'g'
-       ))=$1
+       ))=lower(regexp_replace(
+         trim($1::text), '[[:space:]]+', ' ', 'g'
+       ))
        AND dob=(
          SELECT dob FROM entries WHERE id=$2
        )
        AND id<>$2
        LIMIT 1`,
-      [normalizeName(entry.name), entry.id]
+      [entry.name, entry.id]
     );
 
     const countResult = await client.query(
@@ -284,7 +280,7 @@ async function confirmPayment(orderId, paymentId) {
   }
 }
 
-// CONFIRMATION EMAIL
+// Confirmation email
 async function sendRegistrationEmail(entry) {
   if (!RESEND_API_KEY || !EMAIL_FROM) {
     console.warn('Confirmation email not configured.');
@@ -329,12 +325,10 @@ Sasaram Chess Academy`;
       'https://api.resend.com/emails',
       {
         method: 'POST',
-
         headers: {
           Authorization: `Bearer ${RESEND_API_KEY}`,
           'Content-Type': 'application/json'
         },
-
         body: JSON.stringify({
           from: EMAIL_FROM,
           to: [entry.email],
@@ -353,7 +347,6 @@ Sasaram Chess Academy`;
     }
 
     console.log('Confirmation email sent:', entry.id);
-
     return true;
 
   } catch (err) {
@@ -363,12 +356,11 @@ Sasaram Chess Academy`;
     ).catch(() => {});
 
     console.error('Email failed:', err.message);
-
     return false;
   }
 }
 
-// VERIFY CAPTURED PAYMENT
+// Verify captured payment
 async function validateCapturedPayment(orderId, paymentId) {
   const payment = await razorpayRequest(
     'payments/' + encodeURIComponent(paymentId)
@@ -392,7 +384,7 @@ async function validateCapturedPayment(orderId, paymentId) {
   return entry.status === 'confirmed';
 }
 
-// RAZORPAY WEBHOOK
+// Razorpay webhook
 app.post(
   '/webhook',
   express.raw({
@@ -445,10 +437,10 @@ app.post(
   }
 );
 
-// JSON PARSER
+// JSON parser
 app.use(express.json({ limit: '16kb' }));
 
-// HEALTH CHECK
+// Health check
 app.get('/health', async (req, res) => {
   try {
     await db.query('SELECT 1');
@@ -467,43 +459,40 @@ app.get('/health', async (req, res) => {
 });
 
 // PLAYER LIST
-// DOB FORMAT: DD-MM-YYYY
-// DUPLICATE PLAYERS HIDDEN FROM PUBLIC LIST
+// DOB FORMAT FIXED
+// DUPLICATE PLAYER LIST FIXED
 app.get('/players', async (req, res) => {
   try {
     const result = await db.query(`
       SELECT
         name,
-        dob,
+        TO_CHAR(dob, 'DD-MM-YYYY') AS dob,
         city,
         school,
         fide_id,
         fide_rating
       FROM (
-        SELECT DISTINCT ON (
-          lower(regexp_replace(
-            trim(name), '[[:space:]]+', ' ', 'g'
-          )),
-          dob
-        )
+        SELECT
           name,
-          TO_CHAR(dob, 'DD-MM-YYYY') AS dob,
+          dob,
           city,
           school,
           fide_id,
           fide_rating,
           created_at,
-          id
+          id,
+          ROW_NUMBER() OVER (
+            PARTITION BY
+              lower(regexp_replace(
+                trim(name), '[[:space:]]+', ' ', 'g'
+              )),
+              dob
+            ORDER BY created_at ASC, id ASC
+          ) AS row_num
         FROM entries
         WHERE status='confirmed'
-        ORDER BY
-          lower(regexp_replace(
-            trim(name), '[[:space:]]+', ' ', 'g'
-          )),
-          entries.dob,
-          created_at ASC,
-          id ASC
-      ) AS unique_players
+      ) AS ranked_players
+      WHERE row_num=1
       ORDER BY created_at ASC, id ASC
     `);
 
@@ -612,23 +601,22 @@ app.post('/order', async (req, res) => {
       'SELECT pg_advisory_xact_lock(782001)'
     );
 
-    // CHECK EXISTING PLAYER
+    // Check existing player
     const duplicate = await client.query(
       `SELECT id, status
        FROM entries
        WHERE lower(regexp_replace(
          trim(name), '[[:space:]]+', ' ', 'g'
-       ))=$1
+       ))=lower(regexp_replace(
+         trim($1::text), '[[:space:]]+', ' ', 'g'
+       ))
        AND dob=$2::date
        AND status IN ('confirmed', 'pending', 'review')
        ORDER BY
          CASE WHEN status='confirmed' THEN 0 ELSE 1 END,
          created_at DESC
        LIMIT 1`,
-      [
-        normalizeName(name),
-        dob
-      ]
+      [name.trim(), dob]
     );
 
     if (duplicate.rowCount > 0) {
@@ -649,7 +637,7 @@ app.post('/order', async (req, res) => {
       });
     }
 
-    // CHECK SEAT LIMIT
+    // Check seat limit
     const countResult = await client.query(
       `SELECT count(*) FROM entries
        WHERE status='confirmed'`
@@ -670,8 +658,8 @@ app.post('/order', async (req, res) => {
 
     await client.query(
       `INSERT INTO entries
-       (id,name,dob,mobile,email,city,school,fide_id,fide_rating)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+       (id,name,dob,mobile,email,city,scoool,fide_id,fide_rating)
+       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`.replace('scoool', 'school'),
       [
         registrationId,
         name.trim(),
