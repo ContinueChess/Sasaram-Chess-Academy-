@@ -19,7 +19,8 @@ main{max-width:900px;margin:auto;padding:15px}.hero{width:100%;max-width:650px;d
 label{display:block;margin:12px 0 5px;font-weight:600}input{width:100%;padding:12px;border:1px solid #aabbd0;border-radius:9px;font:inherit}
 .hidden{display:none!important}.notice{background:#fff3d1;color:#604400;padding:14px;border-radius:10px;margin-top:12px;white-space:pre-wrap}.error{background:#ffe5e5;color:#8a1717}.success{background:#e4f7e9;color:#145b2b}
 footer{text-align:center;padding:20px;background:var(--navy);color:#fff;line-height:1.8}footer a{color:var(--gold)}
-.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:520px}th,td{text-align:left;padding:10px;border-bottom:1px solid #dce3ed}th{background:#edf3fb;color:var(--blue)}
+.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:650px}th,td{text-align:left;padding:10px;border-bottom:1px solid #dce3ed}th{background:#edf3fb;color:var(--blue)}
+button:disabled{opacity:.65;cursor:not-allowed}
 @media(min-width:650px){.stats{grid-template-columns:repeat(4,1fr)}.fields{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}}
 </style>
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
@@ -48,6 +49,7 @@ footer{text-align:center;padding:20px;background:var(--navy);color:#fff;line-hei
 <div class="line">Open 1st–5th</div><div class="line">U-11 Champion</div><div class="line">U-13 Champion</div><div class="line">U-15 Champion</div><div class="line">Best Female Player</div><div class="line">Youngest Boy</div><div class="line">Youngest Girl</div><div class="line">Best School Trophy</div><div class="line">Medals for remaining players</div><div class="line">E-Certificate for all</div></div>
 <div class="panel"><h2>Online Registration</h2><p>Registration closes on 9 January 2027, 11:00 PM, or when all 50 seats are filled.</p><button class="gold wide" type="button" onclick="showTab('register')">Register Now</button></div>
 </section>
+
 <section id="register" class="hidden"><div class="panel"><h2>Player Registration</h2><p><strong>Entry Fee: ₹500</strong></p>
 <form id="entry">
 <div class="fields">
@@ -63,35 +65,194 @@ footer{text-align:center;padding:20px;background:var(--navy);color:#fff;line-hei
 <button id="payBtn" type="submit" class="gold wide">Pay ₹500 &amp; Register</button>
 </form><div id="msg" class="notice hidden" role="status" aria-live="polite"></div>
 </div></section>
-<section id="players" class="hidden"><div class="panel"><h2>Confirmed Players</h2><p id="playersStatus">Loading confirmed players…</p><div class="table-wrap"><table id="playersTable" class="hidden"><thead><tr><th>S.No.</th><th>Player Name</th><th>th>DOB</th>City</th><th>School / District</th><th>FIDE ID</th><th>Rating</th></tr></thead><tbody id="playersBody"></tbody></table></div><button type="button" class="wide" onclick="loadPlayers()">Refresh Player List</button></div></section>
+
+<section id="players" class="hidden"><div class="panel"><h2>Confirmed Players</h2><p id="playersStatus">Open this tab to load confirmed players.</p><div class="table-wrap"><table id="playersTable" class="hidden"><thead><tr><th>S.No.</th><th>Player Name</th><th>DOB</th><th>City</th><th>School / District</th><th>FIDE ID</th><th>Rating</th></tr></thead><tbody id="playersBody"></tbody></table></div><button type="button" class="wide" onclick="loadPlayers()">Refresh Player List</button></div></section>
 </main>
 <footer>Organising Secretary:<br><strong>SNA Ayush Kumar Sharma</strong><br><a href="tel:84099571524">84099571524</a><br>Sasaram Chess Academy</footer>
+
 <script>
-// Render backend URL. Keep this URL equal to your live Render service URL.
+'use strict';
+
+// Keep this URL equal to your live Render backend URL.
 const API_BASE = 'https://sasaram-chess-academy.onrender.com';
 const ENTRY_FEE = 500;
-function showTab(id){['home','register','players'].forEach(x=>document.getElementById(x).classList.toggle('hidden',x!==id));document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active',b.dataset.tab===id));window.scrollTo({top:0,behavior:'smooth'});if(id==='players')loadPlayers();}
-document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>showTab(b.dataset.tab)));
-const dobInput=document.getElementById('dob');dobInput.max=new Date().toISOString().slice(0,10);
-const form=document.getElementById('entry'),msg=document.getElementById('msg'),payBtn=document.getElementById('payBtn');
-function showMessage(text,type=''){msg.textContent=text;msg.className='notice'+(type?' '+type:'');}
-function setBusy(busy){payBtn.disabled=busy;payBtn.textContent=busy?'Please wait…':'Pay ₹500 & Register';}
-form.addEventListener('submit',async e=>{
- e.preventDefault();if(!form.reportValidity())return;
- if(typeof Razorpay==='undefined'){showMessage('Payment window could not load. Please check your internet connection and try again.','error');return;}
- const data=Object.fromEntries(new FormData(form).entries());
- data.mobile=data.mobile.trim();data.name=data.name.trim();data.email=data.email.trim();data.city=data.city.trim();data.school=data.school.trim();
- data.fide_id=data.fide_id.trim()||null;data.fide_rating=data.fide_rating.trim()||null;
- setBusy(true);showMessage('Creating your secure payment order…');
- try{
-  const response=await fetch(API_BASE+'/order',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
-  const order=await response.json();if(!response.ok)throw new Error(order.error||'Unable to create payment order.');
-  const options={key:order.key,amount:order.amount,currency:'INR',name:'Sasaram Chess Academy',description:'1st SCA Open Chess Tournament 2027 Registration',order_id:order.order_id,prefill:{name:data.name,email:data.emailrow.insertCell().textContent = data.dob;contact:data.mobile},notes:{registration_id:order.registration_id},theme:{color:'#123e78'},
-   handler:async function(payment){showMessage('Payment received. Verifying payment securely…');try{const vr=await fetch(API_BASE+'/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payment)});const result=await vr.json();if(result.confirmed){showMessage('Registration confirmed successfully! Your name will appear in the confirmed player list.','success');form.reset();dobInput.max=new Date().toISOString().slice(0,10);}else{showMessage(result.message||'Payment verification is pending. Please contact the organiser with your payment ID.','error');}}catch(err){showMessage('Payment was submitted, but verification could not be completed now. Please contact the organiser with payment ID: '+payment.razorpay_payment_id,'error');}}
-  };
-  const checkout=new Razorpay(options);checkout.on('payment.failed',function(resp){const reason=resp.error&&resp.error.description?resp.error.description:'Payment was not completed.';showMessage(reason+' You can try again.','error');});checkout.open();
- }catch(err){showMessage(err.message||'Something went wrong. Please try again.','error');}finally{setBusy(false);}
+
+function showTab(id) {
+  ['home', 'register', 'players'].forEach(sectionId => {
+    document.getElementById(sectionId).classList.toggle('hidden', sectionId !== id);
+  });
+  document.querySelectorAll('nav button[data-tab]').forEach(button => {
+    button.classList.toggle('active', button.dataset.tab === id);
+  });
+  window.scrollTo({top: 0, behavior: 'smooth'});
+  if (id === 'players') loadPlayers();
+}
+
+document.querySelectorAll('nav button[data-tab]').forEach(button => {
+  button.addEventListener('click', () => showTab(button.dataset.tab));
 });
-async function loadPlayers(){const status=document.getElementById('playersStatus'),table=document.getElementById('playersTable'),body=document.getElementById('playersBody');status.textContent='Loading confirmed players…';table.classList.add('hidden');body.replaceChildren();try{const r=await fetch(API_BASE+'/players');const data=await r.json();if(!r.ok)throw new Error(data.error||'Unable to load player list.');const players=Array.isArray(data.players)?data.players:[];if(!players.length){status.textContent='No confirmed registrations yet.';return;}players.forEach((p,i)=>{const tr=document.createElement('tr');[i+1,p.name,p.city,p.school,p.fide_id||'—',p.fide_rating||'—'].forEach(v=>{const td=document.createElement('td');td.textContent=String(v);tr.appendChild(td);});body.appendChild(tr);});status.textContent='Confirmed registrations: '+players.length+' / '+(data.limit||50);table.classList.remove('hidden');}catch(err){status.textContent='Player list is temporarily unavailable. Please refresh after some time.';}}
+
+const dobInput = document.getElementById('dob');
+dobInput.max = new Date().toISOString().slice(0, 10);
+
+const form = document.getElementById('entry');
+const msg = document.getElementById('msg');
+const payBtn = document.getElementById('payBtn');
+
+function showMessage(message, type = '') {
+  msg.textContent = message;
+  msg.className = 'notice' + (type ? ' ' + type : '');
+  msg.classList.remove('hidden');
+}
+
+function setBusy(busy) {
+  payBtn.disabled = busy;
+  payBtn.textContent = busy ? 'Please wait…' : 'Pay ₹500 & Register';
+}
+
+async function readJson(response) {
+  const text = await response.text();
+  try {
+    return text ? JSON.parse(text) : {};
+  } catch {
+    throw new Error('Server returned an unreadable response. Please try again later.');
+  }
+}
+
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!form.reportValidity()) return;
+
+  if (typeof window.Razorpay === 'undefined') {
+    showMessage('Payment window could not load. Please check your internet connection and try again.', 'error');
+    return;
+  }
+
+  const data = Object.fromEntries(new FormData(form).entries());
+  data.name = data.name.trim();
+  data.mobile = data.mobile.trim();
+  data.email = data.email.trim();
+  data.city = data.city.trim();
+  data.school = data.school.trim();
+  data.fide_id = data.fide_id.trim() || null;
+  data.fide_rating = data.fide_rating.trim() || null;
+
+  setBusy(true);
+  showMessage('Creating your secure payment order…');
+
+  try {
+    const response = await fetch(API_BASE + '/order', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(data)
+    });
+    const order = await readJson(response);
+    if (!response.ok) throw new Error(order.error || 'Unable to create payment order.');
+
+    const options = {
+      key: order.key,
+      amount: order.amount,
+      currency: 'INR',
+      name: 'Sasaram Chess Academy',
+      description: '1st SCA Open Chess Tournament 2027 Registration',
+      order_id: order.order_id,
+      prefill: {
+        name: data.name,
+        email: data.email,
+        contact: data.mobile
+      },
+      notes: {registration_id: order.registration_id},
+      theme: {color: '#123e78'},
+      handler: async function(payment) {
+        showMessage('Payment received. Verifying payment securely…');
+        try {
+          const verifyResponse = await fetch(API_BASE + '/verify', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(payment)
+          });
+          const result = await readJson(verifyResponse);
+
+          if (!verifyResponse.ok) {
+            throw new Error(result.error || result.message || 'Payment verification failed.');
+          }
+
+          if (result.confirmed === true) {
+            showMessage('Registration confirmed successfully! Your name will appear in the confirmed player list.', 'success');
+            form.reset();
+            dobInput.max = new Date().toISOString().slice(0, 10);
+          } else {
+            showMessage(result.message || 'Payment verification is pending. Please contact the organiser with Payment ID: ' + payment.razorpay_payment_id, 'error');
+          }
+        } catch (error) {
+          showMessage((error.message || 'Payment verification could not be completed.') +
+            ' Payment ID: ' + (payment.razorpay_payment_id || 'not available') +
+            '. Please contact the organiser.', 'error');
+        }
+      }
+    };
+
+    const checkout = new Razorpay(options);
+    checkout.on('payment.failed', function(result) {
+      const reason = result && result.error && result.error.description
+        ? result.error.description
+        : 'Payment was not completed.';
+      showMessage(reason + ' You can try again.', 'error');
+    });
+    checkout.open();
+  } catch (error) {
+    showMessage(error.message || 'Something went wrong. Please try again.', 'error');
+  } finally {
+    setBusy(false);
+  }
+});
+
+async function loadPlayers() {
+  const status = document.getElementById('playersStatus');
+  const table = document.getElementById('playersTable');
+  const body = document.getElementById('playersBody');
+
+  status.textContent = 'Loading confirmed players…';
+  table.classList.add('hidden');
+  body.replaceChildren();
+
+  try {
+    const response = await fetch(API_BASE + '/players', {cache: 'no-store'});
+    const result = await readJson(response);
+    if (!response.ok) throw new Error(result.error || 'Unable to load player list.');
+
+    const players = Array.isArray(result.players) ? result.players : [];
+    if (!players.length) {
+      status.textContent = 'No confirmed registrations yet.';
+      return;
+    }
+
+    players.forEach((player, index) => {
+      const row = document.createElement('tr');
+      const values = [
+        index + 1,
+        player.name || '—',
+        player.dob || '—',
+        player.city || '—',
+        player.school || '—',
+        player.fide_id || '—',
+        player.fide_rating || '—'
+      ];
+
+      values.forEach(value => {
+        const cell = document.createElement('td');
+        cell.textContent = String(value);
+        row.appendChild(cell);
+      });
+      body.appendChild(row);
+    });
+
+    status.textContent = 'Confirmed registrations: ' + players.length + ' / ' + (result.limit || 50);
+    table.classList.remove('hidden');
+  } catch (error) {
+    status.textContent = 'Player list could not be loaded: ' + (error.message || 'Please refresh after some time.');
+  }
+}
 </script>
-</body></html>
+</body>
+</html>
