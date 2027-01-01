@@ -1,4 +1,3 @@
-
 'use strict';
 
 const express = require('express');
@@ -20,7 +19,7 @@ const allowedOrigins = (
 ).split(',').map(x => x.trim()).filter(Boolean);
 
 const deadline = new Date('2027-01-09T23:00:00+05:30');
-const ENTRY_AMOUNT = 50000; // ₹500 in paise
+const ENTRY_AMOUNT = 50000;
 const MAX_ENTRIES = 50;
 
 if (!DATABASE_URL || !RAZORPAY_KEY_ID || !RAZORPAY_KEY_SECRET) {
@@ -97,7 +96,6 @@ function validDateOfBirth(value) {
 
   if (Number.isNaN(date.getTime())) return false;
 
-  // Reject impossible dates such as 2027-02-31.
   if (date.toISOString().slice(0, 10) !== value) return false;
 
   const today = new Date().toISOString().slice(0, 10);
@@ -172,7 +170,6 @@ async function confirmPayment(orderId, paymentId) {
   try {
     await client.query('BEGIN');
 
-    // Serialize seat allocation and payment confirmation.
     await client.query('SELECT pg_advisory_xact_lock(782001)');
 
     const entryResult = await client.query(
@@ -186,7 +183,6 @@ async function confirmPayment(orderId, paymentId) {
       throw new Error('Registration order not found');
     }
 
-    // A confirmed registration cannot be linked to another payment.
     if (entry.status === 'confirmed') {
       if (entry.payment_id !== paymentId) {
         throw new Error('Payment ID mismatch for confirmed registration');
@@ -196,7 +192,6 @@ async function confirmPayment(orderId, paymentId) {
       return entry;
     }
 
-    // A payment ID cannot be reused for another registration.
     const duplicate = await client.query(
       'SELECT id FROM entries WHERE payment_id=$1 AND id<>$2',
       [paymentId, entry.id]
@@ -351,7 +346,7 @@ async function validateCapturedPayment(orderId, paymentId) {
   return entry.status === 'confirmed';
 }
 
-// Razorpay webhook - raw body must be used for signature verification.
+// Razorpay webhook
 app.post(
   '/webhook',
   express.raw({ type: 'application/json', limit: '100kb' }),
@@ -399,7 +394,7 @@ app.post(
   }
 );
 
-// JSON parser must come after webhook raw-body route.
+// JSON parser
 app.use(express.json({ limit: '16kb' }));
 
 // Health check
@@ -420,13 +415,14 @@ app.get('/health', async (req, res) => {
   }
 });
 
-// Confirmed player list - DOB included
+// CONFIRMED PLAYER LIST
+// FIXED: DOB in DD-MM-YYYY format only
 app.get('/players', async (req, res) => {
   try {
     const result = await db.query(`
       SELECT
         name,
-        dob,
+        TO_CHAR(dob, 'DD-MM-YYYY') AS dob,
         city,
         school,
         fide_id,
@@ -587,7 +583,6 @@ app.post('/order', async (req, res) => {
   } catch (err) {
     console.error('Order creation failed:', err.message);
 
-    // Remove an unused pending registration if order creation failed.
     if (registrationId) {
       await db.query(
         `DELETE FROM entries
